@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Дозиметрический контроль: Викторина</title>
+<style>
+  :root {
+    --bg: #0d131a;
+    --card: #161f2c;
+    --card-border: #263447;
+    --accent: #f5b700;
+    --accent-hover: #ffca28;
+    --text: #eef3f8;
+    --muted: #93a4b8;
+    --ok: #2ecc71;
+    --ok-bg: rgba(46, 204, 113, 0.14);
+    --bad: #ff4d4f;
+    --bad-bg: rgba(255, 77, 79, 0.14);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: radial-gradient(circle at top, #172334 0%, #0b1016 70%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .container {
+    width: 100%;
+    max-width: 680px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 18px;
+    padding: 26px 24px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  }
+  .screen { display: none; }
+  .screen.active { display: block; animation: fadeIn 0.25s ease; }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .badge {
+    display: inline-block;
+    background: rgba(245, 183, 0, 0.14);
+    color: var(--accent);
+    border: 1px solid rgba(245, 183, 0, 0.35);
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+  h1 {
+    font-size: 26px;
+    line-height: 1.25;
+    margin-bottom: 12px;
+  }
+  p.desc {
+    color: var(--muted);
+    font-size: 15px;
+    line-height: 1.55;
+    margin-bottom: 20px;
+  }
+  .rules {
+    background: rgba(13, 19, 26, 0.6);
+    border: 1px solid var(--card-border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 22px;
+    font-size: 14px;
+    color: #d6e0eb;
+  }
+  .rules div { margin: 6px 0; }
+  .btn {
+    width: 100%;
+    padding: 14px 20px;
+    border: none;
+    border-radius: 12px;
+    background: var(--accent);
+    color: #11161d;
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+  }
+  .btn:hover { background: var(--accent-hover); }
+  .btn:active { transform: scale(0.99); }
+  .btn-secondary {
+    background: #233042;
+    color: var(--text);
+    margin-top: 12px;
+  }
+  .btn-secondary:hover { background: #2d3d54; }
+
+  /* HUD */
+  .hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 14px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--card-border);
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .lives {
+    display: flex;
+    gap: 5px;
+    font-size: 18px;
+  }
+  .life { transition: opacity 0.25s ease, transform 0.25s ease; }
+  .life.lost { opacity: 0.22; filter: grayscale(1); transform: scale(0.85); }
+  .progress-bar {
+    width: 100%;
+    height: 7px;
+    background: #0d131a;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    transition: width 0.3s ease;
+  }
+  .question-text {
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.4;
+    margin-bottom: 18px;
+  }
+  .options {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .option-btn {
+    text-align: left;
+    padding: 13px 16px;
+    border-radius: 12px;
+    border: 1px solid var(--card-border);
+    background: #101722;
+    color: var(--text);
+    font-size: 15px;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .option-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: #1a2434;
+  }
+  .option-btn:disabled { cursor: default; }
+  .option-btn.correct {
+    border-color: var(--ok);
+    background: var(--ok-bg);
+    color: #b8f7d0;
+    font-weight: 600;
+  }
+  .option-btn.wrong {
+    border-color: var(--bad);
+    background: var(--bad-bg);
+    color: #ffc2c3;
+  }
+  .feedback {
+    margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    font-size: 14px;
+    line-height: 1.45;
+    display: none;
+  }
+  .feedback.show { display: block; }
+  .feedback.ok { background: var(--ok-bg); border: 1px solid rgba(46, 204, 113, 0.4); color: #ccfbe0; }
+  .feedback.bad { background: var(--bad-bg); border: 1px solid rgba(255, 77, 79, 0.4); color: #ffd6d7; }
+
+  /* End screens */
+  .rad-symbol {
+    width: 110px;
+    height: 110px;
+    margin: 6px auto 18px;
+    display: block;
+  }
+  .center { text-align: center; }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin: 18px 0;
+  }
+  .stat-box {
+    background: #101722;
+    border: 1px solid var(--card-border);
+    border-radius: 12px;
+    padding: 12px 8px;
+    text-align: center;
+  }
+  .stat-val {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+  .stat-lbl {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .rank-box {
+    background: rgba(245, 183, 0, 0.1);
+    border: 1px solid rgba(245, 183, 0, 0.35);
+    border-radius: 12px;
+    padding: 15px;
+    margin-bottom: 18px;
+  }
+  .rank-title {
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- START SCREEN -->
+  <div id="start-screen" class="screen active">
+    <span class="badge">БЖД • Радиационная дозиметрия</span>
+    <h1>Интерактивный контроль: Основы радиационной дозиметрии</h1>
+    <p class="desc">Проверь знания по видам ионизирующих излучений, единицам измерения, нормам радиационной безопасности в РБ и приборам контроля.</p>
+    <div class="rules">
+      <div>📋 <strong>15 вопросов</strong> базового уровня по материалам занятия</div>
+      <div>⭐ <strong>+100 баллов</strong> за каждый правильный ответ</div>
+      <div>❤️ <strong>5 жизней</strong> — каждая ошибка снимает одну жизнь</div>
+      <div>📊 В финале рассчитаем твою <strong>вероятность выживания в ЧС</strong></div>
+    </div>
+    <button class="btn" id="start-btn">Начать игру</button>
+  </div>
+
+  <!-- QUIZ SCREEN -->
+  <div id="quiz-screen" class="screen">
+    <div class="hud">
+      <div id="q-counter">Вопрос 1 / 15</div>
+      <div id="score-display">Баллы: 0</div>
+      <div class="lives" id="lives-box" title="Оставшиеся жизни"></div>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="question-text" id="question-text"></div>
+    <div class="options" id="options-box"></div>
+    <div class="feedback" id="feedback-box"></div>
+    <button class="btn btn-secondary" id="next-btn" style="display:none;">Следующий вопрос →</button>
+  </div>
+
+  <!-- GAME OVER SCREEN -->
+  <div id="gameover-screen" class="screen center">
+    <svg class="rad-symbol" viewBox="0 0 100 100" aria-label="Знак радиации">
+      <circle cx="50" cy="50" r="46" fill="#f5b700" stroke="#11161d" stroke-width="4"/>
+      <circle cx="50" cy="50" r="9" fill="#11161d"/>
+      <path d="M50 50 L31 17 A38 38 0 0 1 69 17 Z" fill="#11161d"/>
+      <path d="M50 50 L83 69 A38 38 0 0 1 69 83 Z" fill="#11161d" transform="rotate(30 50 50)"/>
+      <path d="M50 50 L31 83 A38 38 0 0 1 17 69 Z" fill="#11161d" transform="rotate(-30 50 50)"/>
+      <circle cx="50" cy="50" r="13" fill="none" stroke="#f5b700" stroke-width="3"/>
+    </svg>
+    <span class="badge" style="color:#ff4d4f; border-color:rgba(255,77,79,0.4); background:rgba(255,77,79,0.12);">Критическая доза • 0 из 5 жизней</span>
+    <h1>Игра окончена</h1>
+    <p class="desc">Дозиметр зашкалил: все 5 попыток израсходованы до завершения проверки. Повтори нормативы и приборы — и попробуй снова!</p>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-val" id="go-score">0</div>
+        <div class="stat-lbl">Набрано баллов</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="go-q">0 / 15</div>
+        <div class="stat-lbl">Пройдено вопросов</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" style="color:#ff4d4f;">0%</div>
+        <div class="stat-lbl">Шанс в ЧС</div>
+      </div>
+    </div>
+    <button class="btn" id="retry-go-btn">Попробовать снова</button>
+  </div>
+
+  <!-- WIN / RESULT SCREEN -->
+  <div id="result-screen" class="screen center">
+    <span class="badge">Проверка завершена</span>
+    <h1>Протокол дозиметриста</h1>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-val" id="res-score">0</div>
+        <div class="stat-lbl">Итоговый балл</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="res-lives">5 / 5</div>
+        <div class="stat-lbl">Осталось жизней</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-val" id="res-survival">0%</div>
+        <div class="stat-lbl">Выживание в ЧС</div>
+      </div>
+    </div>
+    <div class="rank-box">
+      <div class="rank-title" id="rank-title"></div>
+      <div id="rank-desc" style="font-size:14px; color:#dce6f2; line-height:1.5;"></div>
+    </div>
+    <button class="btn" id="retry-win-btn">Пройти ещё раз</button>
+  </div>
+</div>
+
+<script>
+const MAX_LIVES = 5;
+
+const questions = [
+  {
+    q: "На какие два основных типа делятся ионизирующие излучения?",
+    options: [
+      "Тепловое и ультразвуковое",
+      "Корпускулярное и электромагнитное (квантовое)",
+      "Постоянное и переменное",
+      "Естественное и бытовое"
+    ],
+    answer: 1,
+    note: "Ионизирующие излучения делятся на корпускулярное (частицы с ненулевой массой покоя) и электромагнитное (квантовое)."
+  },
+  {
+    q: "Какое излучение относится к электромагнитному (квантовому)?",
+    options: [
+      "Поток нейтронов",
+      "Протонное излучение",
+      "Гамма- и рентгеновское излучение",
+      "Альфа-распад"
+    ],
+    answer: 2,
+    note: "К электромагнитному излучению относятся гамма-излучение, а также характеристическое и тормозное рентгеновское излучение."
+  },
+  {
+    q: "Какая единица измерения активности радионуклидов принята в системе СИ?",
+    options: [
+      "Рентген (Р)",
+      "Зиверт (Зв)",
+      "Грей (Гр)",
+      "Беккерель (Бк)"
+    ],
+    answer: 3,
+    note: "1 Бк — активность, при которой за 1 секунду происходит один акт распада."
+  },
+  {
+    q: "В каких единицах системы СИ измеряется поглощённая доза излучения?",
+    options: [
+      "Грей (Гр)",
+      "Беккерель (Бк)",
+      "Кюри (Ки)",
+      "Рентген (Р)"
+    ],
+    answer: 0,
+    note: "1 Гр соответствует поглощению энергии 1 Дж в 1 кг облучаемого вещества."
+  },
+  {
+    q: "Какая единица в системе СИ используется для эквивалентной и эффективной доз?",
+    options: [
+      "Беккерель (Бк)",
+      "Зиверт (Зв)",
+      "Кулон на килограмм (Кл/кг)",
+      "Рентген в час (Р/ч)"
+    ],
+    answer: 1,
+    note: "Эквивалентная и эффективная эквивалентная дозы измеряются в зивертах (Зв)."
+  },
+  {
+    q: "Сколько бэр содержится в 1 зиверте (Зв)?",
+    options: [
+      "10 бэр",
+      "1000 бэр",
+      "100 бэр",
+      "3,7 бэр"
+    ],
+    answer: 2,
+    note: "Соотношение системной и внесистемной единиц: 1 Зв = 100 бэр (так же как 1 Гр = 100 рад)."
+  },
+  {
+    q: "Какой коэффициент относительной биологической эффективности (КОБЭ) установлен для α-излучения?",
+    options: [
+      "1 Зв/Гр",
+      "3 Зв/Гр",
+      "5 Зв/Гр",
+      "20 Зв/Гр"
+    ],
+    answer: 3,
+    note: "Альфа-излучение обладает высокой ионизирующей способностью, поэтому его КОБЭ равен 20."
+  },
+  {
+    q: "Чему равен естественный радиационный фон в Республике Беларусь?",
+    options: [
+      "4–20 мкР/ч (или 35–175 мР/год)",
+      "100–250 мкР/ч",
+      "0,5–1 Р/ч",
+      "50–80 мкР/ч"
+    ],
+    answer: 0,
+    note: "Нормальный естественный фон в РБ составляет 4–20 мкР/ч (35–175 мР/год)."
+  },
+  {
+    q: "Кто относится к категории А облучаемых лиц по Нормам радиационной безопасности?",
+    options: [
+      "Всё население страны, не связанное с радиацией",
+      "Лица, постоянно или временно работающие непосредственно с источниками излучений",
+      "Только жители санитарно-защитных зон",
+      "Только медицинские пациенты на флюорографии"
+    ],
+    answer: 1,
+    note: "Категория А — персонал, непосредственно работающий с источниками ионизирующих излучений."
+  },
+  {
+    q: "Какой из перечисленных пунктов НЕ относится к трём основным принципам радиационной безопасности?",
+    options: [
+      "Непревышение установленного основного дозового предела",
+      "Исключение всякого необоснованного облучения",
+      "Обязательное ежемесячное профилактическое облучение персонала",
+      "Снижение дозы излучения до возможно низкого уровня"
+    ],
+    answer: 2,
+    note: "Три принципа НРБ: непревышение предела, исключение необоснованного облучения и снижение дозы до минимально возможного уровня."
+  },
+  {
+    q: "При какой дозе однократного облучения начинает развиваться лучевая болезнь?",
+    options: [
+      "5 бэр",
+      "20 мкР",
+      "15 бэр",
+      "100 бэр"
+    ],
+    answer: 3,
+    note: "Лучевая болезнь начинается при однократном облучении в 100 бэр, а тяжёлая форма — при 450 бэр."
+  },
+  {
+    q: "Что происходит в ионизационной трубке дозиметра при отсутствии радиоактивного излучения?",
+    options: [
+      "Тока в цепи нет, так как воздух или инертный газ являются изоляторами",
+      "Идёт максимальный ток разряда",
+      "Счётчик начинает непрерывно пищать",
+      "Катод и анод меняются местами"
+    ],
+    answer: 0,
+    note: "Без излучения газ внутри трубки не ионизирован и служит изолятором, поэтому ионизационный ток отсутствует."
+  },
+  {
+    q: "Сколько секунд длится счёт импульсов после нажатия кнопки «ПУСК» в бытовом дозиметре «Мастер-1»?",
+    options: [
+      "5 секунд",
+      "36 секунд",
+      "10 минут",
+      "120 секунд"
+    ],
+    answer: 1,
+    note: "После нажатия кнопки ПУСК мигает знак «СЧ», и через 36 секунд прибор выводит результат измерения."
+  },
+  {
+    q: "Какой прибор используется для полевой химической разведки с помощью индикаторных трубок с цветными кольцами?",
+    options: [
+      "Дозиметр «Мастер-1»",
+      "Рентгенометр ДП-5В",
+      "ВПХР (войсковой прибор химической разведки)",
+      "Дозиметр ДРГЗ-02"
+    ],
+    answer: 2,
+    note: "ВПХР определяет отравляющие вещества (зарин, фосген, иприт и др.) по изменению окраски индикаторных трубок."
+  },
+  {
+    q: "Какой комбинированный прибор измеряет сразу 3 величины, включая удельную активность радионуклида 137Cs в веществах?",
+    options: [
+      "ВПХР",
+      "ДП-5В",
+      "ДРГ-01Т",
+      "РКСБ-104"
+    ],
+    answer: 3,
+    note: "Комбинированный прибор РКСБ-104 измеряет мощность дозы γ-излучения, плотность потока β-излучения и удельную активность 137Cs."
+  }
+];
+
+let currentIdx = 0;
+let score = 0;
+let lives = MAX_LIVES;
+let answered = false;
+
+const startScreen = document.getElementById("start-screen");
+const quizScreen = document.getElementById("quiz-screen");
+const gameoverScreen = document.getElementById("gameover-screen");
+const resultScreen = document.getElementById("result-screen");
+
+function showScreen(screen) {
+  [startScreen, quizScreen, gameoverScreen, resultScreen].forEach(s => s.classList.remove("active"));
+  screen.classList.add("active");
+}
+
+function renderLives() {
+  const box = document.getElementById("lives-box");
+  box.innerHTML = "";
+  for (let i = 0; i < MAX_LIVES; i++) {
+    const span = document.createElement("span");
+    span.className = "life" + (i >= lives ? " lost" : "");
+    span.textContent = "❤️";
+    box.appendChild(span);
+  }
+}
+
+function startGame() {
+  currentIdx = 0;
+  score = 0;
+  lives = MAX_LIVES;
+  answered = false;
+  showScreen(quizScreen);
+  renderQuestion();
+}
+
+function renderQuestion() {
+  answered = false;
+  const item = questions[currentIdx];
+  document.getElementById("q-counter").textContent = `Вопрос ${currentIdx + 1} / ${questions.length}`;
+  document.getElementById("score-display").textContent = `Баллы: ${score}`;
+  document.getElementById("progress-fill").style.width = `${(currentIdx / questions.length) * 100}%`;
+  renderLives();
+
+  document.getElementById("question-text").textContent = item.q;
+  const optionsBox = document.getElementById("options-box");
+  optionsBox.innerHTML = "";
+
+  const feedback = document.getElementById("feedback-box");
+  feedback.className = "feedback";
+  feedback.textContent = "";
+
+  const nextBtn = document.getElementById("next-btn");
+  nextBtn.style.display = "none";
+  nextBtn.textContent = currentIdx === questions.length - 1 ? "Показать результат →" : "Следующий вопрос →";
+
+  item.options.forEach((optText, idx) => {
+    const btn = document.createElement("button");
+    btn.className = "option-btn";
+    btn.textContent = optText;
+    btn.addEventListener("click", () => handleAnswer(idx, btn));
+    optionsBox.appendChild(btn);
+  });
+}
+
+function handleAnswer(selectedIdx, clickedBtn) {
+  if (answered) return;
+  answered = true;
+
+  const item = questions[currentIdx];
+  const buttons = document.querySelectorAll(".option-btn");
+  buttons.forEach(b => b.disabled = true);
+
+  const feedback = document.getElementById("feedback-box");
+
+  if (selectedIdx === item.answer) {
+    score += 100;
+    clickedBtn.classList.add("correct");
+    feedback.className = "feedback show ok";
+    feedback.textContent = "✅ Верно! " + item.note;
+  } else {
+    lives -= 1;
+    clickedBtn.classList.add("wrong");
+    buttons[item.answer].classList.add("correct");
+    feedback.className = "feedback show bad";
+    feedback.textContent = "❌ Ошибка (-1 жизнь). " + item.note;
+  }
+
+  document.getElementById("score-display").textContent = `Баллы: ${score}`;
+  renderLives();
+
+  if (lives <= 0) {
+    setTimeout(() => {
+      document.getElementById("go-score").textContent = score;
+      document.getElementById("go-q").textContent = `${currentIdx + 1} / ${questions.length}`;
+      showScreen(gameoverScreen);
+    }, 1100);
+    return;
+  }
+
+  document.getElementById("next-btn").style.display = "block";
+}
+
+function showFinalResult() {
+  document.getElementById("progress-fill").style.width = "100%";
+  const maxScore = questions.length * 100;
+  const accuracy = score / maxScore;
+  const lifeBonus = (lives / MAX_LIVES) * 15;
+  let survival = Math.round(accuracy * 84 + lifeBonus);
+  if (survival > 99) survival = 99;
+  if (survival < 25) survival = 25;
+
+  document.getElementById("res-score").textContent = `${score} / ${maxScore}`;
+  document.getElementById("res-lives").textContent = `${lives} / ${MAX_LIVES}`;
+  document.getElementById("res-survival").textContent = `${survival}%`;
+
+  let title = "";
+  let desc = "";
+
+  if (survival >= 90) {
+    title = "☢️ Начальник поста РХБ-разведки";
+    desc = "Ты отличаешь зиверт от бэра с закрытыми глазами и легко проверишь фон в любой аудитории. Преподавателю по БЖД точно понравится!";
+  } else if (survival >= 72) {
+    title = "🛡️ Уверенный оператор дозиметра";
+    desc = "Отличная подготовка: основные единицы, нормы НРБ и приборы под контролем. В ЧС ты точно не растеряешься и поможешь группе.";
+  } else if (survival >= 50) {
+    title = "📟 Стажёр службы безопасности";
+    desc = "Базу ты знаешь, но пару нормативов лучше освежить перед ответом у доски, чтобы не перепутать рентгены с зивертами.";
+  } else {
+    title = "⚠️ Любитель прогулок без дозиметра";
+    desc = "Пройти удалось, но запас жизней почти растаял. Ещё один прогон викторины — и зачёт в кармане!";
+  }
+
+  document.getElementById("rank-title").textContent = title;
+  document.getElementById("rank-desc").textContent = desc;
+  showScreen(resultScreen);
+}
+
+document.getElementById("start-btn").addEventListener("click", startGame);
+document.getElementById("next-btn").addEventListener("click", () => {
+  if (currentIdx < questions.length - 1) {
+    currentIdx += 1;
+    renderQuestion();
+  } else {
+    showFinalResult();
+  }
+});
+document.getElementById("retry-go-btn").addEventListener("click", startGame);
+document.getElementById("retry-win-btn").addEventListener("click", startGame);
+</script>
+</body>
+</html>
